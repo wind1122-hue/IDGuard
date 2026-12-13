@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>證件護盾 IDGuard</title>
+<style>
+/*
+VOICE: 冷靜、可信的安全工具；像銀行櫃台的用印檯
+IDEA: 證件影本上的「僅供某用途使用」用印與防偽底紋
+PICTURE: 工作中的證件畫布本身，置中最大
+COLOUR and TYPE: 5 套配色（使用者要求），預設墨綠底+印泥紅；Noto Sans TC
+LAYOUT: 控制面板 + 畫布，5 種版面切換
+*/
+:root{color-scheme:light dark;--bg:#eef1ee;--panel:#ffffff;--ink:#17201c;--mute:#5d6b64;--line:#d5dcd7;--acc:#c8102e;--acc2:#1f5c45;--stage:#26302b}
+[data-pal=night]{--bg:#111517;--panel:#1b2124;--ink:#e8eef0;--mute:#93a1a7;--line:#2c3539;--acc:#ff5a5f;--acc2:#4fb3a9;--stage:#0a0d0e}
+[data-pal=paper]{--bg:#f4efe6;--panel:#fffaf2;--ink:#2a2118;--mute:#75685a;--line:#e0d5c4;--acc:#b3261e;--acc2:#6b4e2e;--stage:#3b3229}
+[data-pal=ocean]{--bg:#e8f0f8;--panel:#ffffff;--ink:#0f2236;--mute:#53687e;--line:#cfdbe8;--acc:#e0483e;--acc2:#1b5fa8;--stage:#13263a}
+[data-pal=mono]{--bg:#f2f2f2;--panel:#ffffff;--ink:#111;--mute:#666;--line:#ddd;--acc:#000;--acc2:#444;--stage:#2a2a2a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;overflow-x:clip}
+body.fs-l{font-size:17px}body.fs-s{font-size:13.5px}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:19px;margin:0 12px 0 0;letter-spacing:.02em}
+header h1 b{color:var(--acc)}
+.note{font-size:12.5px;color:var(--mute)}
+.app{display:grid;grid-template-columns:340px minmax(0,1fr);height:calc(100% - 58px)}
+.panel{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px 14px 40px}
+.stage{background:var(--stage);position:relative;display:flex;flex-direction:column;overflow:hidden}
+body.L-right .app{grid-template-columns:minmax(0,1fr) 340px}body.L-right .panel{order:2;border-right:0;border-left:1px solid var(--line)}
+body.L-top .app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}body.L-top .panel{display:flex;gap:12px;overflow-x:auto;max-height:42vh;border-right:0;border-bottom:1px solid var(--line)}body.L-top .panel>details{flex:0 0 300px}
+body.L-bottom .app{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}body.L-bottom .panel{order:2;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;max-height:40vh;border-right:0;border-top:1px solid var(--line)}
+body.L-focus .app{grid-template-columns:1fr}body.L-focus .panel{position:fixed;z-index:20;top:58px;bottom:0;left:0;width:min(360px,92vw);transform:translateX(-102%);transition:transform .2s;box-shadow:4px 0 24px #0004}body.L-focus.open .panel{transform:none}
+#drawerBtn{display:none}body.L-focus #drawerBtn{display:inline-flex}
+details{border:1px solid var(--line);border-radius:10px;margin:0 0 10px;padding:0 10px;background:var(--panel)}
+summary{cursor:pointer;font-weight:700;padding:10px 0;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:"＋";color:var(--mute)}details[open] summary::after{content:"－"}
+label.r{display:grid;grid-template-columns:6.5em minmax(0,1fr) 3.2em;gap:6px;align-items:center;margin:6px 0;font-size:.92em}
+label.r output{text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+label.c{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:.92em}
+label.f{display:block;margin:6px 0;font-size:.92em}
+input[type=range]{width:100%;accent-color:var(--acc2)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc2)}
+input[type=text],input[type=password],textarea,select{width:100%;font:inherit;font-size:16px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{min-height:60px;resize:vertical}
+input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-radius:6px;background:none;padding:2px}
+button,.btn{font:inherit;min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:hover{border-color:var(--acc2)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc2);outline-offset:1px}
+button.pri{background:var(--acc2);color:#fff;border-color:var(--acc2)}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chips button{min-height:34px;font-size:.88em}
+.bar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;background:#0003;align-items:center}
+.bar button{background:#ffffff14;color:#fff;border-color:#ffffff30}
+.bar .note{color:#cfd8d4}
+.view{flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.cv{position:relative;max-width:100%;max-height:100%}
+.cv canvas{display:block;max-width:100%;max-height:calc(100vh - 190px);box-shadow:0 10px 40px #0007;border-radius:4px}
+#ov{position:absolute;inset:0;width:100%;height:100%;box-shadow:none;max-height:none;touch-action:none}
+#ov.draw{cursor:crosshair}
+.thumbs{display:flex;gap:8px;overflow-x:auto;padding:8px 10px;background:#0002}
+.thumbs div{flex:none;position:relative;border:2px solid transparent;border-radius:6px;cursor:pointer}
+.thumbs div.sel{border-color:var(--acc)}
+.thumbs img{height:56px;display:block;border-radius:4px}
+.thumbs span{position:absolute;top:-6px;right:-6px;background:var(--acc);color:#fff;border-radius:50%;width:20px;height:20px;font-size:12px;display:grid;place-items:center}
+.drop{position:absolute;inset:0;display:none;place-items:center;background:#000a;color:#fff;font-size:22px;z-index:5}
+.drop.show{display:grid}
+.regions{font-size:.88em}.regions div{display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed var(--line);padding:3px 0}
+.regions button{min-height:30px;padding:2px 8px}
+.lock{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;place-items:center}
+.lock.show{display:grid}.lock form{background:var(--panel);padding:28px;border-radius:14px;border:1px solid var(--line);width:min(340px,90vw);display:grid;gap:10px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:20px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60}
+.toast.show{opacity:1}
+@media(max-width:760px){.app,body.L-right .app{grid-template-columns:1fr;grid-template-rows:minmax(45vh,auto) auto;height:auto}.panel{order:2;border-right:0;max-height:none}.stage{min-height:52vh}.cv canvas{max-height:60vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body class="L-left">
+<header>
+  <h1>證件<b>護盾</b></h1>
+  <span class="note">影像只在本機瀏覽器處理，不上傳任何伺服器</span>
+  <span style="flex:1"></span>
+  <button id="drawerBtn">☰ 面板</button>
+  <label class="btn" for="file">＋ 加入證件／文件</label>
+  <input id="file" type="file" accept="image/*,.heic,.heif,.tif,.tiff,.pdf,.docx,.xlsx,.xls,.ods,.csv,.txt,.md" multiple hidden>
+  <button class="pri" id="exp">匯出目前</button>
+  <button id="expAll">全部匯出</button>
+</header>
+
+<div class="app">
+<aside class="panel" id="panel">
+
+<details open><summary>1. 用途浮水印</summary>
+  <label class="f">浮水印文字（可多行；{date} 西元日期、{roc} 民國日期）
+    <textarea data-k="wmText"></textarea></label>
+  <div class="row chips" id="purpose"></div>
+  <label class="f">用途快填：僅供「<input type="text" id="pTo" placeholder="○○銀行" style="width:7em;display:inline-block">」辦理「<input type="text" id="pFor" placeholder="開戶" style="width:6em;display:inline-block">」使用 <button id="pApply" style="min-height:34px">套用</button></label>
+  <label class="c"><input type="checkbox" data-k="wmOn"> 啟用平鋪浮水印</label>
+  <label class="r">字級 %<input type="range" min="1.5" max="12" step=".1" data-k="wmSize"><output></output></label>
+  <label class="r">角度<input type="range" min="-90" max="90" data-k="wmAngle"><output></output></label>
+  <label class="r">不透明度<input type="range" min="5" max="100" data-k="wmOpacity"><output></output></label>
+  <label class="r">水平間距<input type="range" min="0" max="4" step=".1" data-k="wmGapX"><output></output></label>
+  <label class="r">垂直間距<input type="range" min="0" max="5" step=".1" data-k="wmGapY"><output></output></label>
+  <label class="c">顏色 <input type="color" data-k="wmColor"> 描邊 <input type="checkbox" data-k="wmStroke"> <input type="color" data-k="wmStrokeColor"></label>
+  <label class="c">粗體 <input type="checkbox" data-k="wmBold"> 交錯排列 <input type="checkbox" data-k="wmStagger"></label>
+  <label class="f">混合模式 <select data-k="wmBlend"><option value="source-over">一般</option><option value="multiply">色彩增值（像蓋印）</option><option value="overlay">覆疊</option><option value="difference">差異化（難以去除）</option></select></label>
+</details>
+
+<details><summary>2. 中央用印章</summary>
+  <label class="c"><input type="checkbox" data-k="stOn"> 啟用印章</label>
+  <label class="f">印章文字 <input type="text" data-k="stText"></label>
+  <label class="r">大小 %<input type="range" min="5" max="30" step=".5" data-k="stSize"><output></output></label>
+  <label class="r">角度<input type="range" min="-45" max="45" data-k="stAngle"><output></output></label>
+  <label class="r">不透明度<input type="range" min="10" max="100" data-k="stOpacity"><output></output></label>
+  <label class="r">水平位置<input type="range" min="0" max="100" data-k="stX"><output></output></label>
+  <label class="r">垂直位置<input type="range" min="0" max="100" data-k="stY"><output></output></label>
+  <label class="c">顏色 <input type="color" data-k="stColor"> 雙框 <input type="checkbox" data-k="stDouble"></label>
+</details>
+
+<details><summary>3. 防偽底紋</summary>
+  <label class="c"><input type="checkbox" data-k="lnOn"> 細斜線網紋（干擾掃描與修圖）</label>
+  <label class="r">線距 px<input type="range" min="3" max="30" data-k="lnGap"><output></output></label>
+  <label class="r">不透明度<input type="range" min="3" max="60" data-k="lnOpacity"><output></output></label>
+  <label class="c"><input type="checkbox" data-k="lnCross"> 交叉網格</label>
+  <label class="c"><input type="checkbox" data-k="gwOn"> 扭索紋波浪線（類鈔票底紋）</label>
+  <label class="r">波浪數量<input type="range" min="4" max="60" data-k="gwCount"><output></output></label>
+  <label class="r">不透明度<input type="range" min="3" max="60" data-k="gwOpacity"><output></output></label>
+  <label class="c"><input type="checkbox" data-k="mtOn"> 四周微縮文字邊框</label>
+  <label class="c">底紋顏色 <input type="color" data-k="ptColor"></label>
+</details>
+
+<details><summary>4. 遮蔽敏感資料</summary>
+  <p class="note" style="margin:4px 0">在畫面上拖曳框選要遮的區域（如身分證字號後幾碼、出生日期、條碼、照片）。遮蔽是每張證件各自設定。</p>
+  <div class="row"><button id="drawBtn">✎ 開始框選</button>
+  <select id="rType" style="width:auto"><option value="solid">實色塗黑</option><option value="mosaic">馬賽克</option><option value="blur">模糊</option><option value="label">實色＋「已遮蔽」字樣</option></select></div>
+  <label class="c">遮蔽顏色 <input type="color" data-k="rColor"> 馬賽克大小 <input type="range" min="4" max="40" data-k="rMosaic" style="width:90px"></label>
+  <div class="regions" id="regions"></div>
+</details>
+
+<details><summary>5. 影像調整（調好／調差）</summary>
+  <div class="row chips"><button data-q="clean">調好：清晰化</button><button data-q="copy">影本感</button><button data-q="weak">刻意降質</button><button data-q="reset">還原</button></div>
+  <label class="r">亮度<input type="range" min="40" max="180" data-k="brightness"><output></output></label>
+  <label class="r">對比<input type="range" min="40" max="200" data-k="contrast"><output></output></label>
+  <label class="r">飽和度<input type="range" min="0" max="200" data-k="saturate"><output></output></label>
+  <label class="r">灰階<input type="range" min="0" max="100" data-k="grayscale"><output></output></label>
+  <label class="r">銳利化<input type="range" min="0" max="100" data-k="sharpen"><output></output></label>
+  <label class="r">模糊<input type="range" min="0" max="6" step=".1" data-k="blur"><output></output></label>
+  <label class="r">雜訊<input type="range" min="0" max="60" data-k="noise"><output></output></label>
+  <label class="r">輸出縮放 %<input type="range" min="20" max="100" data-k="scale"><output></output></label>
+  <label class="r">最長邊 px<input type="range" min="400" max="4000" step="50" data-k="maxSide"><output></output></label>
+  <div class="row"><button id="rotL">⟲ 左轉</button><button id="rotR">⟳ 右轉</button><button id="flip">⇋ 鏡像</button></div>
+</details>
+
+<details><summary>6. 匯出</summary>
+  <label class="f">格式 <select data-k="fmt"><option value="jpg">JPG（可調壓縮）</option><option value="png">PNG（無損）</option><option value="webp">WebP</option><option value="pdf">PDF（全部匯出＝合併成一份）</option></select></label>
+  <label class="r">JPG 品質<input type="range" min="10" max="100" data-k="quality"><output></output></label>
+  <label class="f">檔名 <input type="text" data-k="fname"></label>
+  <p class="note">匯出會重新繪製影像，原圖的 EXIF（拍攝地點、裝置等）不會保留。</p>
+</details>
+
+<details><summary>7. 文件匯入（PDF／Word／Excel）</summary>
+  <p class="note" style="margin:4px 0">支援：JPG、PNG、WebP、GIF、BMP、SVG、HEIC、TIFF（多頁）、PDF（多頁）、Word .docx、Excel .xlsx／.xls、.ods、CSV、TXT、MD。舊版 .doc、PowerPoint、Pages 請先另存成 PDF 再加入。多頁文件會一頁變成一張，可以各自遮蔽。</p>
+  <label class="f">PDF 頁面範圍（空白＝全部，例：1-3,5）<input type="text" id="pdfRange" placeholder="全部"></label>
+  <label class="f">PDF 開啟密碼（有加密才需要）<input type="password" id="pdfPw" autocomplete="off"></label>
+  <label class="f">PDF 轉圖解析度 <select id="dpi"><option value="150">150 dpi（快）</option><option value="200" selected>200 dpi（建議）</option><option value="300">300 dpi（清晰，較慢）</option></select></label>
+  <p class="note">300 dpi 時請把「最長邊 px」調到 3500 以上，否則匯出時會被縮小。匯出 PDF 一律是平面影像，原文件的文字無法再被複製或編輯。</p>
+</details>
+
+<details><summary>8. 範本</summary>
+  <div class="row chips" id="tplBuilt"></div>
+  <div class="row"><input type="text" id="tplName" placeholder="範本名稱" style="flex:1"><button id="tplSave">儲存</button></div>
+  <div class="row chips" id="tplMine"></div>
+</details>
+
+<details><summary>9. 設定</summary>
+  <label class="f">版面 <select id="layout"><option value="L-left">左側面板</option><option value="L-right">右側面板</option><option value="L-top">上方面板</option><option value="L-bottom">下方面板</option><option value="L-focus">專注模式（抽屜）</option></select></label>
+  <label class="f">配色 <select id="pal"><option value="">墨綠印泥</option><option value="night">深夜</option><option value="paper">牛皮紙</option><option value="ocean">海藍</option><option value="mono">黑白</option></select></label>
+  <label class="f">字級 <select id="fs"><option value="fs-s">小</option><option value="" selected>中</option><option value="fs-l">大</option></select></label>
+  <label class="f">App 密碼（留空＝不鎖） <input type="password" id="pw" autocomplete="new-password"></label>
+  <div class="row"><button id="pwSet">設定密碼</button><button id="pwClr">移除密碼</button></div>
+  <div class="row"><button id="cfgExp">匯出設定 JSON</button><label class="btn" for="cfgImp">匯入設定</label><input id="cfgImp" type="file" accept=".json" hidden></div>
+  <p class="note">快捷鍵：Ctrl+V 貼上圖片、D 切換框選、Ctrl+Z 刪最後一個遮蔽、空白鍵按住看原圖、Ctrl+S 匯出。</p>
+</details>
+</aside>
+
+<main class="stage" id="stage">
+  <div class="bar">
+    <button id="holdOrig">按住看原圖</button>
+    <button id="zoomFit">縮放：適合</button>
+    <span class="note" id="info"></span>
+  </div>
+  <div class="view" id="view">
+    <div class="cv"><canvas id="cv"></canvas><canvas id="ov"></canvas></div>
+  </div>
+  <div class="thumbs" id="thumbs"></div>
+  <div class="drop" id="drop">放開以加入證件影像或文件</div>
+</main>
+</div>
+
+<div class="lock" id="lock"><form id="lockF"><h2 style="margin:0">證件護盾已上鎖</h2><input type="password" id="lockPw" placeholder="輸入密碼" autocomplete="current-password"><button class="pri">解鎖</button><span class="note" id="lockMsg"></span></form></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600)};
+
+const DEF={wmText:'僅供 ○○銀行 辦理開戶使用\n他用無效 {date}',wmOn:true,wmSize:4,wmAngle:-28,wmOpacity:38,wmGapX:1.2,wmGapY:2.2,wmColor:'#c8102e',wmStroke:false,wmStrokeColor:'#ffffff',wmBold:true,wmStagger:true,wmBlend:'multiply',
+stOn:false,stText:'影本 · 僅供核對',stSize:12,stAngle:-12,stOpacity:70,stX:70,stY:72,stColor:'#c8102e',stDouble:true,
+lnOn:true,lnGap:9,lnOpacity:12,lnCross:false,gwOn:false,gwCount:18,gwOpacity:14,mtOn:true,ptColor:'#1f5c45',
+rColor:'#111111',rMosaic:14,
+brightness:100,contrast:100,saturate:100,grayscale:0,sharpen:0,blur:0,noise:0,scale:100,maxSide:2000,
+fmt:'jpg',quality:85,fname:'{name}_限用影本_{date}'};
+let S={...DEF};
+const TPL={'標準限用':{},'強力防護':{wmOpacity:55,wmSize:3.2,wmGapY:1.4,wmBlend:'difference',lnCross:true,lnOpacity:18,gwOn:true,stOn:true,noise:10},
+'低調淡印':{wmOpacity:18,wmSize:3,lnOn:false,mtOn:false},'影本模式':{grayscale:100,contrast:125,noise:14,scale:70,quality:60,stOn:true},
+'只遮蔽不印':{wmOn:false,lnOn:false,mtOn:false,stOn:false}};
+const PURP=['僅供 ○○銀行 辦理開戶使用','僅供 求職應徵 使用','僅供 租屋簽約 使用','僅供 門號申辦 使用','僅供 保險投保 使用','僅供 身分核對 使用，不得影印'];
+
+const items=[];let cur=-1,drawMode=false,showOrig=false;
+const cv=$('#cv'),ov=$('#ov'),ctx=cv.getContext('2d');
+
+/* ---------- 日期 ---------- */
+const pad=n=>String(n).padStart(2,'0');
+function dates(){const d=new Date();return{date:`${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())}`,roc:`民國${d.getFullYear()-1911}年${d.getMonth()+1}月${d.getDate()}日`,ymd:`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`}}
+const fill=t=>{const D=dates();return t.replace(/\{date\}/g,D.date).replace(/\{roc\}/g,D.roc)};
+
+/* ---------- 綁定控制項 ---------- */
+function syncUI(){$$('[data-k]').forEach(el=>{const k=el.dataset.k;if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k];const o=el.parentElement.querySelector('output');if(o)o.textContent=S[k]})}
+$$('[data-k]').forEach(el=>el.addEventListener('input',()=>{const k=el.dataset.k;S[k]=el.type==='checkbox'?el.checked:(el.type==='range'?+el.value:el.value);const o=el.parentElement.querySelector('output');if(o)o.textContent=S[k];saveState();schedule()}));
+function saveState(){ls.set('idg.state',JSON.stringify(S))}
+let raf=0;const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(render)};
+
+/* ---------- 範例證件（虛構） ---------- */
+function sampleCard(){const c=document.createElement('canvas');c.width=1280;c.height=808;const g=c.getContext('2d');
+const gr=g.createLinearGradient(0,0,1280,808);gr.addColorStop(0,'#dbeef0');gr.addColorStop(1,'#f3e6d8');g.fillStyle=gr;g.fillRect(0,0,1280,808);
+g.strokeStyle='#9bbfc4';g.lineWidth=1;for(let i=0;i<40;i++){g.beginPath();for(let x=0;x<=1280;x+=8)g.lineTo(x,120+i*16+Math.sin(x/60+i)*10);g.stroke()}
+g.fillStyle='#2b4f6e';g.font='bold 54px "Noto Sans TC",sans-serif';g.fillText('範例證件 SAMPLE ID',60,95);
+g.fillStyle='#c9d3da';g.fillRect(860,170,330,420);g.fillStyle='#8a9aa6';g.beginPath();g.arc(1025,320,90,0,7);g.fill();g.fillRect(905,430,240,160);
+g.fillStyle='#1d2b36';g.font='34px "Noto Sans TC",sans-serif';
+[['姓名','王小明'],['出生日期','民國 80 年 1 月 1 日'],['性別','男'],['發證日期','民國 110 年 7 月 1 日'],['住址','臺北市○○區○○路 1 號']].forEach((r,i)=>{g.fillStyle='#5a6b78';g.fillText(r[0],70,210+i*80);g.fillStyle='#1d2b36';g.fillText(r[1],250,210+i*80)});
+g.font='bold 52px monospace';g.fillStyle='#b0242f';g.fillText('A123456789',70,690);
+g.fillStyle='#1d2b36';g.font='20px sans-serif';g.fillText('此為虛構範例，非真實證件',70,760);
+return new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.src=c.toDataURL('image/png')})}
+
+/* ---------- 載入 ---------- */
+function addImage(img,name,ex){items.push({img,name,rot:0,flip:false,regions:[],...(ex||{})});cur=items.length-1;renderThumbs();schedule()}
+const libs={};
+function lib(url,glob){return libs[url]||(libs[url]=new Promise((res,rej)=>{if(window[glob])return res(window[glob]);const sc=document.createElement('script');sc.src=url;sc.onload=()=>window[glob]?res(window[glob]):rej(new Error('元件載入失敗'));sc.onerror=()=>{delete libs[url];rej(new Error('元件載入失敗，請檢查網路'))};document.head.append(sc)}))}
+const PJ='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+const L={pdf:()=>lib(PJ+'pdf.min.js','pdfjsLib').then(p=>{p.GlobalWorkerOptions.workerSrc=PJ+'pdf.worker.min.js';return p}),
+jspdf:()=>lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','jspdf'),
+h2c:()=>lib('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','html2canvas'),
+docx:()=>lib('https://cdn.jsdelivr.net/npm/docx-preview@0.3.2/dist/docx-preview.min.js','docx'),
+xlsx:()=>lib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js','XLSX'),
+heic:()=>lib('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js','heic2any'),
+tiff:()=>lib('https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js','UTIF')};
+const urlImg=u=>new Promise((r,j)=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>j(new Error('影像解碼失敗'));im.src=u});
+const canvasImg=c=>new Promise((r,j)=>c.toBlob(b=>b?urlImg(URL.createObjectURL(b)).then(r,j):j(new Error('影像過大')),'image/png'));
+function parseRange(t,n){t=(t||'').replace(/\s/g,'');if(!t)return Array.from({length:n},(_,i)=>i+1);const o=new Set();t.split(/[,，]/).forEach(p=>{const m=p.match(/^(\d+)(?:[-~](\d+))?$/);if(!m)return;let a=+m[1],b=m[2]?+m[2]:a;if(a>b)[a,b]=[b,a];for(let i=Math.max(1,a);i<=Math.min(n,b);i++)o.add(i)});return[...o].sort((a,b)=>a-b)}
+async function decodeText(f){const b=new Uint8Array(await f.arrayBuffer());if(b[0]===0xFF&&b[1]===0xFE)return new TextDecoder('utf-16le').decode(b);if(b[0]===0xFE&&b[1]===0xFF)return new TextDecoder('utf-16be').decode(b);
+for(const enc of['utf-8','big5','gb18030']){try{return new TextDecoder(enc,{fatal:true}).decode(b)}catch(e){}}return new TextDecoder().decode(b)}
+async function loadPdf(f,base){toast('載入 PDF 元件…');const P_=await L.pdf();let doc;
+try{doc=await P_.getDocument({data:await f.arrayBuffer(),password:$('#pdfPw').value||undefined}).promise}catch(e){if(e&&e.name==='PasswordException')throw new Error('PDF 有密碼，請在「7. 文件匯入」輸入密碼後重新加入');throw e}
+const pages=parseRange($('#pdfRange').value,doc.numPages);if(!pages.length)throw new Error('頁面範圍沒有對到任何頁');const dpi=+$('#dpi').value||200;
+for(const[k,n]of pages.entries()){toast(`${f.name}：第 ${n} 頁（${k+1}/${pages.length}）`);const pg=await doc.getPage(n);const vp=pg.getViewport({scale:dpi/72});const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+await pg.render({canvasContext:g,viewport:vp}).promise;const v1=pg.getViewport({scale:1});addImage(await canvasImg(c),pages.length>1||doc.numPages>1?`${base}_p${n}`:base,{pt:[v1.width,v1.height]});pg.cleanup()}doc.destroy()}
+async function loadTiff(f,base){const U=await L.tiff();const buf=await f.arrayBuffer();const ifds=U.decode(buf).filter(d=>d.width&&d.height);let i=0;
+for(const d of ifds){i++;U.decodeImage(buf,d);const rgba=U.toRGBA8(d);const c=document.createElement('canvas');c.width=d.width;c.height=d.height;c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer,0,d.width*d.height*4),d.width,d.height),0,0);addImage(await canvasImg(c),ifds.length>1?`${base}_${i}`:base)}}
+async function htmlShots(build,base,sel){toast('轉換文件中…');const h2c=await L.h2c();const host=document.createElement('div');host.style.cssText='position:fixed;left:-12000px;top:0;background:#fff;color:#000;font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif';document.body.append(host);
+try{await build(host);const els=[...host.querySelectorAll(sel)];if(!els.length)throw new Error('文件沒有可顯示的內容');for(let i=0;i<els.length;i++){toast(`轉換第 ${i+1}/${els.length} 頁`);const c=await h2c(els[i],{scale:2,backgroundColor:'#ffffff',logging:false,useCORS:true});addImage(await canvasImg(c),els.length>1?`${base}_p${i+1}`:base)}}finally{host.remove()}}
+const loadDocx=(f,base)=>htmlShots(async h=>{if(!window.JSZip)throw new Error('ZIP 元件未載入');const D=await L.docx();await D.renderAsync(f,h,null,{inWrapper:true,ignoreLastRenderedPageBreak:false,breakPages:true});await new Promise(r=>setTimeout(r,300))},base,'section.docx');
+async function loadSheet(f,base,ext){const X=await L.xlsx();const wb=ext==='csv'?X.read(await decodeText(f),{type:'string'}):X.read(await f.arrayBuffer());const names=wb.SheetNames.slice(0,10);
+return htmlShots(h=>{h.innerHTML='<style>.sh{padding:24px;width:max-content;max-width:2400px}.sh h3{margin:0 0 10px;font-size:18px}.sh table{border-collapse:collapse;font-size:15px}.sh td{border:1px solid #999;padding:4px 8px;white-space:nowrap}</style>';
+names.forEach(n=>{const d=document.createElement('div');d.className='sh';const t=document.createElement('h3');t.textContent=n;d.append(t);const w=document.createElement('div');w.innerHTML=X.utils.sheet_to_html(wb.Sheets[n],{header:'',footer:''});d.append(w);h.append(d)})},base,'.sh')}
+async function loadText(f,base){const lines=(await decodeText(f)).replace(/\r\n?/g,'\n').split('\n');const per=55;
+return htmlShots(h=>{for(let i=0;i<Math.max(1,lines.length);i+=per){const d=document.createElement('div');d.className='pg';d.style.cssText='width:860px;min-height:1100px;padding:56px;box-sizing:border-box;background:#fff';const pre=document.createElement('pre');pre.style.cssText='margin:0;font:16px/1.6 "Noto Sans Mono","Noto Sans TC",monospace;white-space:pre-wrap;word-break:break-all';pre.textContent=lines.slice(i,i+per).join('\n');d.append(pre);h.append(d)}},base,'.pg')}
+async function loadOne(f){const ext=(f.name.split('.').pop()||'').toLowerCase(),base=f.name.replace(/\.[^.]+$/,'')||'文件';
+if(ext==='pdf'||f.type==='application/pdf')return loadPdf(f,base);
+if(ext==='heic'||ext==='heif'||/hei[cf]/.test(f.type)){toast('轉換 HEIC 中…');const H=await L.heic();let b=await H({blob:f,toType:'image/jpeg',quality:.95});if(Array.isArray(b))b=b[0];return addImage(await urlImg(URL.createObjectURL(b)),base)}
+if(ext==='tif'||ext==='tiff'||f.type==='image/tiff')return loadTiff(f,base);
+if(ext==='docx')return loadDocx(f,base);
+if(['xlsx','xls','ods','csv'].includes(ext))return loadSheet(f,base,ext);
+if(['txt','md','log','json'].includes(ext))return loadText(f,base);
+if(['doc','ppt','pptx','odt','odp','rtf','pages','key','numbers','hwp'].includes(ext))throw new Error('此格式請先另存成 PDF 再加入');
+if(f.type.startsWith('image/')||['jpg','jpeg','png','webp','gif','bmp','svg','avif','jfif'].includes(ext))return addImage(await urlImg(URL.createObjectURL(f)),base);
+throw new Error('不支援的格式')}
+let loading=Promise.resolve();
+function loadFiles(files){const list=[...files];loading=loading.then(async()=>{for(const f of list){try{await loadOne(f)}catch(e){console.error(e);toast('無法讀取 '+f.name+'：'+(e&&e.message||e))}}})}
+$('#file').onchange=e=>{loadFiles(e.target.files);e.target.value=''};
+window.addEventListener('paste',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;const fs=[...(e.clipboardData?.items||[])].filter(i=>i.kind==='file').map(i=>i.getAsFile()).filter(Boolean);if(fs.length){loadFiles(fs);toast('已貼上檔案')}});
+const st=$('#stage');['dragenter','dragover'].forEach(t=>st.addEventListener(t,e=>{e.preventDefault();$('#drop').classList.add('show')}));
+['dragleave','drop'].forEach(t=>st.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||e.target===$('#drop'))$('#drop').classList.remove('show');if(t==='drop')loadFiles(e.dataTransfer.files)}));
+
+function renderThumbs(){const T=$('#thumbs');T.innerHTML='';items.forEach((it,i)=>{const d=document.createElement('div');if(i===cur)d.className='sel';const im=document.createElement('img');im.src=it.img.src;im.alt=it.name;const x=document.createElement('span');x.textContent='×';x.title='移除';
+x.onclick=e=>{e.stopPropagation();items.splice(i,1);cur=Math.min(cur,items.length-1);renderThumbs();schedule()};d.onclick=()=>{cur=i;renderThumbs();schedule()};d.append(im,x);T.append(d)});renderRegions()}
+
+/* ---------- 繪製管線 ---------- */
+function baseDims(it){const w=it.img.naturalWidth,h=it.img.naturalHeight;return it.rot%180?[h,w]:[w,h]}
+function outDims(it,s){let[w,h]=baseDims(it);let k=s.scale/100;const m=Math.max(w,h)*k;if(m>s.maxSide)k*=s.maxSide/m;return[Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k))]}
+
+function drawBase(g,it,W,H,s,orig){g.save();g.translate(W/2,H/2);g.rotate(it.rot*Math.PI/180);if(it.flip)g.scale(-1,1);
+const[bw,bh]=it.rot%180?[H,W]:[W,H];
+if(!orig)g.filter=`brightness(${s.brightness}%) contrast(${s.contrast}%) saturate(${s.saturate}%) grayscale(${s.grayscale}%)`+(s.blur>0?` blur(${s.blur*W/1000}px)`:'');
+g.drawImage(it.img,-bw/2,-bh/2,bw,bh);g.restore();g.filter='none'}
+
+function pixelFx(g,W,H,s){if(!s.noise&&!s.sharpen)return;const id=g.getImageData(0,0,W,H),d=id.data;
+if(s.sharpen>0){const a=s.sharpen/100*1.2,src=new Uint8ClampedArray(d),w4=W*4;for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=(y*W+x)*4;for(let c=0;c<3;c++){const v=src[i+c]*(1+4*a)-a*(src[i+c-4]+src[i+c+4]+src[i+c-w4]+src[i+c+w4]);d[i+c]=v}}}
+if(s.noise>0){const n=s.noise;for(let i=0;i<d.length;i+=4){const r=(Math.random()-.5)*n*2;d[i]+=r;d[i+1]+=r;d[i+2]+=r}}
+g.putImageData(id,0,0)}
+
+function drawRegions(g,it,W,H,s){it.regions.forEach(r=>{const x=r.x*W,y=r.y*H,w=r.w*W,h=r.h*H;if(w<1||h<1)return;
+if(r.t==='mosaic'){const b=Math.max(2,s.rMosaic*W/1000),tw=Math.max(1,Math.ceil(w/b)),th=Math.max(1,Math.ceil(h/b));const t=document.createElement('canvas');t.width=tw;t.height=th;const tg=t.getContext('2d');tg.drawImage(g.canvas,x,y,w,h,0,0,tw,th);g.save();g.imageSmoothingEnabled=false;g.drawImage(t,0,0,tw,th,x,y,w,h);g.restore()}
+else if(r.t==='blur'){const t=document.createElement('canvas');t.width=Math.ceil(w);t.height=Math.ceil(h);t.getContext('2d').drawImage(g.canvas,x,y,w,h,0,0,w,h);g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.filter=`blur(${Math.max(6,W/80)}px)`;for(let k=0;k<3;k++)g.drawImage(t,x,y,w,h);g.restore();
+ /* 模糊後再加一層粗馬賽克，避免被去模糊還原 */ const q=document.createElement('canvas');q.width=Math.max(1,Math.ceil(w/6));q.height=Math.max(1,Math.ceil(h/6));q.getContext('2d').drawImage(g.canvas,x,y,w,h,0,0,q.width,q.height);g.save();g.globalAlpha=.6;g.drawImage(q,x,y,w,h);g.restore()}
+else{g.fillStyle=s.rColor;g.fillRect(x,y,w,h);if(r.t==='label'){g.fillStyle='#fff';const f=Math.min(h*.5,w/4.5);g.font=`bold ${f}px "Noto Sans TC",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('已遮蔽',x+w/2,y+h/2);g.textAlign='start';g.textBaseline='alphabetic'}}})}
+
+function drawPattern(g,W,H,s){g.save();g.strokeStyle=s.ptColor;g.lineWidth=Math.max(1,W/1600);
+if(s.lnOn){g.globalAlpha=s.lnOpacity/100;const gap=s.lnGap*W/1000*1.4;g.beginPath();for(let x=-H;x<W;x+=gap){g.moveTo(x,0);g.lineTo(x+H,H)}if(s.lnCross)for(let x=0;x<W+H;x+=gap){g.moveTo(x,0);g.lineTo(x-H,H)}g.stroke()}
+if(s.gwOn){g.globalAlpha=s.gwOpacity/100;for(let i=0;i<s.gwCount;i++){const y0=H*(i+.5)/s.gwCount,a=H/s.gwCount*1.3,f=6+i%3;g.beginPath();for(let x=0;x<=W;x+=3){const t=x/W*Math.PI*2*f;g.lineTo(x,y0+Math.sin(t+i)*a+Math.sin(t*2.3)*a*.35)}g.stroke()}}
+if(s.mtOn){g.globalAlpha=.55;g.fillStyle=s.ptColor;const fs=Math.max(6,W/150);g.font=`${fs}px "Noto Sans TC",sans-serif`;const t=(fill(s.wmText).replace(/\n/g,' ')+' ◆ ');const tw=g.measureText(t).width||1;const m=fs*.4;
+for(let x=0;x<W;x+=tw){g.fillText(t,x,m+fs);g.fillText(t,x,H-m)}g.save();g.translate(m+fs*.9,0);g.rotate(Math.PI/2);for(let x=0;x<H;x+=tw)g.fillText(t,x,0);g.restore();g.save();g.translate(W-m-fs*.1,H);g.rotate(-Math.PI/2);for(let x=0;x<H;x+=tw)g.fillText(t,x,0);g.restore()}
+g.restore()}
+
+function drawWatermark(g,W,H,s){if(!s.wmOn||!s.wmText.trim())return;const lines=fill(s.wmText).split('\n');const fs=W*s.wmSize/100;g.save();g.globalCompositeOperation=s.wmBlend;g.globalAlpha=s.wmOpacity/100;
+g.font=`${s.wmBold?'bold ':''}${fs}px "Noto Sans TC","Microsoft JhengHei",sans-serif`;g.fillStyle=s.wmColor;g.textAlign='center';g.textBaseline='middle';
+if(s.wmStroke){g.strokeStyle=s.wmStrokeColor;g.lineWidth=fs/10;g.lineJoin='round'}
+const tw=Math.max(...lines.map(l=>g.measureText(l).width)),lh=fs*1.25,bh=lh*lines.length;const sx=tw+fs*s.wmGapX*2+fs*.5,sy=bh+fs*s.wmGapY;
+g.translate(W/2,H/2);g.rotate(s.wmAngle*Math.PI/180);const R=Math.hypot(W,H)/2+sx;let row=0;
+for(let y=-R;y<=R;y+=sy,row++){const off=s.wmStagger&&row%2?sx/2:0;for(let x=-R;x<=R;x+=sx)lines.forEach((l,i)=>{const yy=y+(i-(lines.length-1)/2)*lh;if(s.wmStroke)g.strokeText(l,x+off,yy);g.fillText(l,x+off,yy)})}
+g.restore()}
+
+function drawStamp(g,W,H,s){if(!s.stOn||!s.stText.trim())return;const t=fill(s.stText),fs=W*s.stSize/100*.42;g.save();g.globalAlpha=s.stOpacity/100;g.globalCompositeOperation='multiply';g.translate(W*s.stX/100,H*s.stY/100);g.rotate(s.stAngle*Math.PI/180);
+g.font=`bold ${fs}px "Noto Sans TC",sans-serif`;g.textAlign='center';g.textBaseline='middle';const w=g.measureText(t).width+fs*1.2,h=fs*1.9;g.strokeStyle=g.fillStyle=s.stColor;g.lineWidth=fs/9;
+g.strokeRect(-w/2,-h/2,w,h);if(s.stDouble){g.lineWidth=fs/20;g.strokeRect(-w/2+fs*.22,-h/2+fs*.22,w-fs*.44,h-fs*.44)}g.fillText(t,0,fs*.05);
+/* 印泥斑駁感 */ g.globalCompositeOperation='destination-out';g.globalAlpha=.5;for(let i=0;i<w*h/(fs*3);i++){g.fillRect((Math.random()-.5)*w,(Math.random()-.5)*h,fs/14,fs/14)}g.restore()}
+
+function compose(g,it,s,orig){const[W,H]=outDims(it,s);g.canvas.width=W;g.canvas.height=H;g.fillStyle='#fff';g.fillRect(0,0,W,H);drawBase(g,it,W,H,s,orig);if(orig)return;pixelFx(g,W,H,s);drawRegions(g,it,W,H,s);drawPattern(g,W,H,s);drawWatermark(g,W,H,s);drawStamp(g,W,H,s)}
+
+function render(){if(cur<0){cv.width=600;cv.height=380;ctx.fillStyle='#ffffff22';ctx.fillRect(0,0,600,380);ctx.fillStyle='#fff';ctx.font='20px sans-serif';ctx.textAlign='center';ctx.fillText('加入、拖曳或貼上證件影像',300,190);ctx.textAlign='start';$('#info').textContent='';drawOverlay();return}
+const it=items[cur];compose(ctx,it,S,showOrig);$('#info').textContent=`${it.name} · 輸出 ${cv.width}×${cv.height}px · 遮蔽 ${it.regions.length} 處${showOrig?' · 原圖':''}`;drawOverlay()}
+
+/* ---------- 框選遮蔽 ---------- */
+let drag=null;
+function drawOverlay(r){ov.width=cv.width;ov.height=cv.height;const g=ov.getContext('2d');if(cur<0||!drawMode&&!r)return;const it=items[cur];g.setLineDash([8,6]);g.lineWidth=Math.max(2,cv.width/500);g.strokeStyle='#ffd400';
+it.regions.forEach(q=>g.strokeRect(q.x*ov.width,q.y*ov.height,q.w*ov.width,q.h*ov.height));if(r){g.strokeStyle='#00e5ff';g.strokeRect(r.x*ov.width,r.y*ov.height,r.w*ov.width,r.h*ov.height)}}
+const pt=e=>{const b=ov.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-b.left)/b.width)),Math.min(1,Math.max(0,(e.clientY-b.top)/b.height))]};
+ov.addEventListener('pointerdown',e=>{if(!drawMode||cur<0)return;ov.setPointerCapture(e.pointerId);const[x,y]=pt(e);drag={x0:x,y0:y}});
+ov.addEventListener('pointermove',e=>{if(!drag)return;const[x,y]=pt(e);drag.r={x:Math.min(x,drag.x0),y:Math.min(y,drag.y0),w:Math.abs(x-drag.x0),h:Math.abs(y-drag.y0)};drawOverlay(drag.r)});
+ov.addEventListener('pointerup',()=>{if(drag&&drag.r&&drag.r.w>.005&&drag.r.h>.005){items[cur].regions.push({...drag.r,t:$('#rType').value});renderRegions();schedule()}drag=null});
+function setDraw(v){drawMode=v;ov.classList.toggle('draw',v);$('#drawBtn').classList.toggle('on',v);$('#drawBtn').textContent=v?'✓ 框選中（再按結束）':'✎ 開始框選';drawOverlay()}
+$('#drawBtn').onclick=()=>setDraw(!drawMode);
+const RT={solid:'實色',mosaic:'馬賽克',blur:'模糊',label:'已遮蔽字樣'};
+function renderRegions(){const R=$('#regions');R.innerHTML='';if(cur<0)return;items[cur].regions.forEach((r,i)=>{const d=document.createElement('div');const sp=document.createElement('span');sp.textContent=`#${i+1} ${RT[r.t]}`;const b=document.createElement('button');b.textContent='刪除';b.onclick=()=>{items[cur].regions.splice(i,1);renderRegions();schedule()};d.append(sp,b);R.append(d)});
+if(items[cur].regions.length){const b=document.createElement('button');b.textContent='全部清除';b.onclick=()=>{items[cur].regions=[];renderRegions();schedule()};R.append(b)}}
+
+/* ---------- 轉向 / 原圖 ---------- */
+$('#rotL').onclick=()=>{if(cur<0)return;const it=items[cur];it.rot=(it.rot+270)%360;it.regions=[];renderRegions();schedule();toast('已旋轉，遮蔽區已清除請重框')};
+$('#rotR').onclick=()=>{if(cur<0)return;const it=items[cur];it.rot=(it.rot+90)%360;it.regions=[];renderRegions();schedule();toast('已旋轉，遮蔽區已清除請重框')};
+$('#flip').onclick=()=>{if(cur<0)return;items[cur].flip=!items[cur].flip;items[cur].regions=[];renderRegions();schedule()};
+const ho=$('#holdOrig');const so=v=>{showOrig=v;schedule()};ho.addEventListener('pointerdown',()=>so(true));['pointerup','pointerleave'].forEach(t=>ho.addEventListener(t,()=>so(false)));
+let fit=true;$('#zoomFit').onclick=()=>{fit=!fit;cv.style.maxWidth=cv.style.maxHeight=fit?'':'none';$('#zoomFit').textContent=fit?'縮放：適合':'縮放：100%'};
+
+/* ---------- 快速調整 / 範本 / 用途 ---------- */
+const Q={clean:{brightness:105,contrast:115,saturate:105,sharpen:35,noise:0,blur:0,grayscale:0},copy:{grayscale:100,contrast:130,brightness:108,noise:12,sharpen:0},weak:{scale:55,blur:.8,noise:22,quality:50,contrast:90},reset:{brightness:100,contrast:100,saturate:100,grayscale:0,sharpen:0,blur:0,noise:0,scale:100,quality:85}};
+$$('[data-q]').forEach(b=>b.onclick=()=>{Object.assign(S,Q[b.dataset.q]);syncUI();saveState();schedule()});
+function applyTpl(o){S={...DEF,...o,wmText:S.wmText,stText:o.stText||S.stText,fname:S.fname};syncUI();saveState();schedule()}
+Object.keys(TPL).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{applyTpl(TPL[n]);toast('已套用：'+n)};$('#tplBuilt').append(b)});
+function mine(){try{return JSON.parse(ls.get('idg.tpl')||'{}')}catch(e){return{}}}
+function renderMine(){const M=mine(),box=$('#tplMine');box.innerHTML='';Object.keys(M).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{S={...DEF,...M[n]};syncUI();saveState();schedule();toast('已套用：'+n)};const x=document.createElement('button');x.textContent='×';x.title='刪除範本';x.onclick=()=>{const m=mine();delete m[n];ls.set('idg.tpl',JSON.stringify(m));renderMine()};box.append(b,x)})}
+$('#tplSave').onclick=()=>{const n=$('#tplName').value.trim();if(!n)return toast('請輸入範本名稱');const m=mine();m[n]={...S};ls.set('idg.tpl',JSON.stringify(m));$('#tplName').value='';renderMine();toast('已儲存範本')};
+PURP.forEach(p=>{const b=document.createElement('button');b.textContent=p.replace('僅供 ','').replace(' 使用','').replace('，不得影印','');b.onclick=()=>{S.wmText=p+'\n他用無效 {date}';syncUI();saveState();schedule()};$('#purpose').append(b)});
+$('#pApply').onclick=()=>{const a=$('#pTo').value.trim()||'○○',b=$('#pFor').value.trim()||'○○';S.wmText=`僅供 ${a} 辦理 ${b} 使用\n他用無效 {date}`;syncUI();saveState();schedule()};
+
+/* ---------- 匯出 ---------- */
+let DL=null;(async()=>{try{DL=await window.claude?.use?.('downloads')}catch(e){DL=null}})();
+async function saveFile(blob,name){if(DL){try{await DL.save({filename:name,data:blob});toast('已匯出：'+name);return}catch(e){if(e&&e.code==='declined')return toast('已取消');if(e&&e.code==='host_unavailable')return toast('此 App 無法存檔，請改用瀏覽器或電腦開啟')}}
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('已匯出：'+name)}
+const MIME={jpg:'image/jpeg',png:'image/png',webp:'image/webp'};
+const safe=n=>n.replace(/[\\/:*?"<>|]/g,'_');
+function renderBlob(it){const c=document.createElement('canvas');compose(c.getContext('2d'),it,S,false);return new Promise(r=>c.toBlob(r,MIME[S.fmt],S.quality/100))}
+const fnameOf=(it,i)=>safe(S.fname.replace('{name}',it.name).replace('{date}',dates().ymd).replace('{n}',i+1))+'.'+S.fmt;
+async function makePdf(list){toast('產生 PDF 中…');const{jsPDF}=await L.jspdf();let doc=null;const A4=[595.28,841.89],m=28;
+for(const it of list){const c=document.createElement('canvas');compose(c.getContext('2d'),it,S,false);const W=c.width,H=c.height;let pw,ph,x,y,w,h;
+if(it.pt){[pw,ph]=it.rot%180?[it.pt[1],it.pt[0]]:it.pt;x=0;y=0;w=pw;h=ph}else{[pw,ph]=W>H?[A4[1],A4[0]]:A4;const k=Math.min((pw-2*m)/W,(ph-2*m)/H,1.5);w=W*k;h=H*k;x=(pw-w)/2;y=(ph-h)/2}
+const o=pw>ph?'l':'p';if(!doc)doc=new jsPDF({unit:'pt',format:[pw,ph],orientation:o,compress:true});else doc.addPage([pw,ph],o);
+doc.addImage(c.toDataURL('image/jpeg',S.quality/100),'JPEG',x,y,w,h,undefined,'FAST')}
+doc.setProperties({title:'限用影本',creator:'證件護盾 IDGuard'});return doc.output('blob')}
+async function exportCur(){if(cur<0)return toast('尚未加入證件');const it=items[cur];try{await saveFile(S.fmt==='pdf'?await makePdf([it]):await renderBlob(it),fnameOf(it,cur))}catch(e){toast('匯出失敗：'+(e.message||e))}}
+$('#exp').onclick=exportCur;
+$('#expAll').onclick=async()=>{if(!items.length)return toast('尚未加入證件');if(S.fmt==='pdf'){try{return await saveFile(await makePdf(items),`證件限用影本_${dates().ymd}.pdf`)}catch(e){return toast('匯出失敗：'+(e.message||e))}}if(!window.JSZip)return toast('ZIP 元件未載入，請逐張匯出');const z=new JSZip();const used={};
+for(let i=0;i<items.length;i++){let n=fnameOf(items[i],i);if(used[n])n=n.replace(/(\.\w+)$/,`_${i+1}$1`);used[n]=1;z.file(n,await renderBlob(items[i]))}
+await saveFile(await z.generateAsync({type:'blob'}),`證件限用影本_${dates().ymd}.zip`)};
+
+/* ---------- 設定 ---------- */
+function applyPrefs(p){document.body.className=[p.layout||'L-left',p.fs||''].join(' ').trim();if(p.pal)document.documentElement.dataset.pal=p.pal;else delete document.documentElement.dataset.pal;$('#layout').value=p.layout||'L-left';$('#pal').value=p.pal||'';$('#fs').value=p.fs||''}
+let P={};try{P=JSON.parse(ls.get('idg.prefs')||'{}')}catch(e){}
+const setP=(k,v)=>{P[k]=v;ls.set('idg.prefs',JSON.stringify(P));applyPrefs(P);schedule()};
+$('#layout').onchange=e=>setP('layout',e.target.value);$('#pal').onchange=e=>setP('pal',e.target.value);$('#fs').onchange=e=>setP('fs',e.target.value);
+$('#drawerBtn').onclick=()=>document.body.classList.toggle('open');
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('idg:'+t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+$('#pwSet').onclick=async()=>{const v=$('#pw').value;if(!v)return toast('請輸入密碼');try{ls.set('idg.pw',await sha(v));$('#pw').value='';toast('已設定密碼，下次開啟需解鎖')}catch(e){toast('此環境不支援加密雜湊')}};
+$('#pwClr').onclick=()=>{ls.del('idg.pw');toast('已移除密碼')};
+$('#cfgExp').onclick=()=>saveFile(new Blob([JSON.stringify({app:'IDGuard',v:1,settings:S,prefs:P,templates:mine()},null,2)],{type:'application/json'}),'證件護盾設定.json');
+$('#cfgImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(j.settings)S={...DEF,...j.settings};if(j.prefs){P=j.prefs;ls.set('idg.prefs',JSON.stringify(P));applyPrefs(P)}if(j.templates)ls.set('idg.tpl',JSON.stringify(j.templates));syncUI();saveState();renderMine();schedule();toast('已匯入設定')}catch(x){toast('設定檔格式錯誤')}e.target.value=''};
+
+/* ---------- 快捷鍵 ---------- */
+document.addEventListener('keydown',e=>{const tag=e.target.tagName;if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT')return;
+if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();exportCur()}else if((e.ctrlKey||e.metaKey)&&e.key==='z'){if(cur>=0&&items[cur].regions.pop()){renderRegions();schedule()}}else if(e.key==='d'||e.key==='D')setDraw(!drawMode);else if(e.key===' '&&!showOrig){e.preventDefault();so(true)}});
+document.addEventListener('keyup',e=>{if(e.key===' ')so(false)});
+
+/* ---------- 鎖定與啟動 ---------- */
+$('#lockF').onsubmit=async e=>{e.preventDefault();try{if(await sha($('#lockPw').value)===ls.get('idg.pw')){$('#lock').classList.remove('show');$('#lockPw').value=''}else $('#lockMsg').textContent='密碼錯誤'}catch(x){$('#lockMsg').textContent='無法驗證'}};
+try{const s=JSON.parse(ls.get('idg.state')||'null');if(s)S={...DEF,...s}}catch(e){}
+applyPrefs(P);syncUI();renderMine();if(ls.get('idg.pw'))$('#lock').classList.add('show');
+sampleCard().then(im=>{addImage(im,'範例證件');items[0].regions.push({x:.115,y:.80,w:.18,h:.085,t:'solid'});renderRegions()});
+render();
+}
+</script>
+</body>
+</html>
